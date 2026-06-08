@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AR TVStream — Premium Live TV Streaming</title>
+  <meta name="description" content="Stream hundreds of live TV channels in crystal-clear quality. News, Sports, Movies, Kids, Entertainment and more." />
+  <meta property="og:title" content="AR TVStream — Premium Live TV Streaming" />
+  <meta property="og:description" content="Hundreds of live channels. HLS streaming. Built for speed." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#0a0a0b" />
+
+  <!-- HLS.js for stream playback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.js"></script>
+
+  <style>
+    /* =====================================================
+       RESET & BASE
+    ===================================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0a0b;
+      --bg-elev:  #111114;
+      --surface:  #17171c;
+      --border:   rgba(255,255,255,0.08);
+      --text:     #f5f5f7;
+      --muted:    #9ca3af;
+      --accent:   #e50914;
+      --accent2:  #ff2d3b;
+      --radius:   14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    a { text-decoration: none; color: inherit; }
+    button { border: none; background: none; cursor: pointer; font-family: inherit; }
+    img { display: block; }
+
+    ::-webkit-scrollbar { width: 8px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* =====================================================
+       UTILITIES
+    ===================================================== */
+    .hidden   { display: none !important; }
+    .sr-only  { position: absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+    .flex     { display: flex; }
+    .flex-col { flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .gap-4 { gap: 16px; }
+    .w-full { width: 100%; }
+    .truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    /* =====================================================
+       ANIMATIONS
+    ===================================================== */
+    @keyframes livePulse {
+      0%   { box-shadow: 0 0 0 0 rgba(239,68,68,.7); }
+      70%  { box-shadow: 0 0 0 7px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -600px 0; }
+      100% { background-position:  600px 0; }
+    }
+    @keyframes fadeIn {
+      from { opacity:0; transform:translateY(14px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes slideDown {
+      from { opacity:0; transform:translateY(-10px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .fade-in  { animation: fadeIn .45s ease both; }
+
+    .skeleton {
+      background: linear-gradient(90deg,
+        rgba(255,255,255,.04) 0%,
+        rgba(255,255,255,.09) 50%,
+        rgba(255,255,255,.04) 100%);
+      background-size: 600px 100%;
+      animation: shimmer 1.4s linear infinite;
+      border-radius: 10px;
+    }
+
+    /* =====================================================
+       NAVBAR
+    ===================================================== */
+    #navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      transition: background .3s, backdrop-filter .3s, border-color .3s;
+      background: linear-gradient(to bottom, rgba(0,0,0,.8), transparent);
+    }
+    #navbar.scrolled {
+      background: rgba(0,0,0,.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .nav-inner {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .nav-logo-icon {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #e50914, #7f0008);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(229,9,20,.35);
+      flex-shrink: 0;
+    }
+    .nav-logo-icon svg { width: 20px; height: 20px; color: #fff; }
+    .nav-logo-text {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -.5px;
+      color: #fff;
+    }
+    .nav-logo-text span { color: var(--accent); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      list-style: none;
+    }
+    .nav-links a {
+      font-size: .875rem;
+      font-weight: 500;
+      color: rgba(255,255,255,.75);
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: #fff; }
+
+    .nav-spacer { flex: 1; }
+
+    .nav-search-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.1);
+      color: rgba(255,255,255,.75);
+      font-size: .8rem;
+      font-weight: 500;
+      transition: background .2s, color .2s;
+      cursor: pointer;
+    }
+    .nav-search-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .nav-search-btn svg { width:16px; height:16px; }
+    .nav-search-btn kbd {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.12);
+      color: rgba(255,255,255,.5);
+      font-family: inherit;
+    }
+
+    /* Mobile hamburger */
+    .hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px;
+      cursor: pointer;
+    }
+    .hamburger span {
+      display: block;
+      width: 22px; height: 2px;
+      background: #fff;
+      border-radius: 2px;
+      transition: transform .3s, opacity .3s;
+    }
+
+    /* Mobile nav drawer */
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      top: 64px; left: 0; right: 0;
+      background: rgba(10,10,11,.97);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      z-index: 99;
+      padding: 16px 24px 20px;
+      flex-direction: column;
+      gap: 4px;
+      animation: slideDown .25s ease;
+    }
+    .mobile-nav.open { display: flex; }
+    .mobile-nav a {
+      padding: 11px 0;
+      font-size: .95rem;
+      font-weight: 500;
+      color: rgba(255,255,255,.8);
+      border-bottom: 1px solid rgba(255,255,255,.05);
+      transition: color .2s;
+    }
+    .mobile-nav a:hover { color: #fff; }
+    .mobile-nav a:last-child { border-bottom: none; }
+
+    /* =====================================================
+       SEARCH MODAL
+    ===================================================== */
+    #search-overlay {
+      position: fixed; inset: 0;
+      z-index: 200;
+      background: rgba(0,0,0,.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 10vh;
+      padding-left: 16px;
+      padding-right: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    #search-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .search-box {
+      width: 100%;
+      max-width: 660px;
+      background: #111116;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,.7);
+      transform: translateY(-10px);
+      transition: transform .25s;
+    }
+    #search-overlay.open .search-box { transform: translateY(0); }
+
+    .search-input-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .search-input-row svg { width:20px; height:20px; color: rgba(255,255,255,.4); flex-shrink:0; }
+    #search-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      color: #fff;
+      font-family: inherit;
+    }
+    #search-input::placeholder { color: rgba(255,255,255,.35); }
+    .search-esc {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.12);
+      color: rgba(255,255,255,.45);
+    }
+
+    #search-results {
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+    .search-result-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      cursor: pointer;
+      transition: background .15s;
+      text-decoration: none;
+      color: inherit;
+    }
+    .search-result-item:hover { background: rgba(255,255,255,.05); }
+    .search-logo {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.06);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; color: rgba(255,255,255,.7);
+    }
+    .search-logo img { width:100%; height:100%; object-fit:contain; padding:5px; }
+    .search-result-info { flex: 1; min-width: 0; }
+    .search-result-name { font-size: .875rem; font-weight: 600; color:#fff; }
+    .search-result-cat  { font-size: .75rem; color: rgba(255,255,255,.45); margin-top:2px; }
+    .live-badge-sm {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .search-empty {
+      text-align: center;
+      padding: 48px 24px;
+      color: rgba(255,255,255,.4);
+      font-size: .9rem;
+    }
+    .search-tip {
+      padding: 10px 18px 14px;
+      font-size: .75rem;
+      color: rgba(255,255,255,.35);
+    }
+
+    /* =====================================================
+       HERO BANNER
+    ===================================================== */
+    #hero {
+      position: relative;
+      width: 100%;
+      min-height: 82vh;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #0a0a0b 0%, #1a0a10 40%, #0d0015 100%);
+    }
+    .hero-bg-blur {
+      position: absolute; inset: 0;
+      background-image: var(--hero-img);
+      background-size: cover;
+      background-position: center;
+      filter: blur(40px) brightness(.3) saturate(1.4);
+      transform: scale(1.15);
+    }
+    .hero-overlay {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse at 30% 40%, rgba(229,9,20,.28), transparent 58%),
+        linear-gradient(180deg, rgba(10,10,11,0) 0%, rgba(10,10,11,.5) 55%, rgba(10,10,11,1) 100%);
+    }
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 0 24px 88px;
+      width: 100%;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.1);
+      font-size: .75rem;
+      color: rgba(255,255,255,.8);
+      margin-bottom: 16px;
+      backdrop-filter: blur(8px);
+    }
+    .hero-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: livePulse 2s infinite;
+    }
+    .hero-title {
+      font-size: clamp(2.2rem, 6vw, 5.5rem);
+      font-weight: 900;
+      letter-spacing: -.03em;
+      line-height: 1.03;
+      color: #fff;
+      max-width: 700px;
+      margin-bottom: 14px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .hero-cat-tag {
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: rgba(229,9,20,.9);
+      font-size: .75rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: .03em;
+    }
+    .hero-meta-text {
+      font-size: .85rem;
+      color: rgba(255,255,255,.65);
+    }
+    .hero-desc {
+      font-size: 1rem;
+      color: rgba(255,255,255,.75);
+      max-width: 540px;
+      line-height: 1.65;
+      margin-bottom: 26px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 28px;
+      border-radius: 10px;
+      background: #fff;
+      color: #000;
+      font-size: .9rem;
+      font-weight: 700;
+      transition: background .2s, transform .2s;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary:hover { background: rgba(255,255,255,.88); transform: translateY(-1px); }
+    .btn-primary svg { width:18px; height:18px; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 28px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.1);
+      color: #fff;
+      font-size: .9rem;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,.2);
+      transition: background .2s, transform .2s;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,.18); transform: translateY(-1px); }
+    .btn-secondary svg { width:18px; height:18px; }
+    .btn-secondary.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* =====================================================
+       PAGE SECTIONS
+    ===================================================== */
+    .page-content {
+      position: relative;
+      z-index: 10;
+      margin-top: -80px;
+      padding-bottom: 48px;
+    }
+
+    /* Category filter chips */
+    .category-chips {
+      max-width: 1600px;
+      margin: 0 auto 32px;
+      padding: 0 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.1);
+      font-size: .82rem;
+      font-weight: 600;
+      color: rgba(255,255,255,.75);
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .chip:hover { background: rgba(255,255,255,.1); color:#fff; }
+    .chip.active { background: var(--accent); border-color: var(--accent); color:#fff; }
+
+    /* Channel rows */
+    .section {
+      max-width: 1600px;
+      margin: 0 auto 36px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -.03em;
+      color: #fff;
+    }
+    .section-view-all {
+      font-size: .8rem;
+      color: rgba(255,255,255,.5);
+      transition: color .2s;
+      cursor: pointer;
+    }
+    .section-view-all:hover { color: #fff; }
+
+    /* Horizontal scroll row */
+    .channel-row-wrap {
+      position: relative;
+    }
+    .channel-row {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding: 4px 24px 12px;
+      scroll-behavior: smooth;
+      scroll-snap-type: x mandatory;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .channel-row::-webkit-scrollbar { display: none; }
+
+    .row-arrow {
+      position: absolute;
+      top: 0; bottom: 12px;
+      width: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity .2s;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+    .channel-row-wrap:hover .row-arrow { opacity: 1; }
+    .row-arrow.left  { left: 0;  background: linear-gradient(to right, rgba(10,10,11,.95), transparent); }
+    .row-arrow.right { right: 0; background: linear-gradient(to left,  rgba(10,10,11,.95), transparent); }
+    .row-arrow-btn {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.1);
+      display: flex; align-items:center; justify-content:center;
+      transition: background .2s;
+      color: #fff;
+    }
+    .row-arrow:hover .row-arrow-btn { background: rgba(255,255,255,.2); }
+    .row-arrow svg { width:20px; height:20px; }
+
+    /* =====================================================
+       CHANNEL CARD
+    ===================================================== */
+    .channel-card {
+      flex-shrink: 0;
+      width: 195px;
+      scroll-snap-align: start;
+      cursor: pointer;
+    }
+    .channel-card-inner {
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.06);
+      transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s;
+      position: relative;
+    }
+    .channel-card:hover .channel-card-inner {
+      transform: translateY(-5px) scale(1.025);
+      box-shadow: 0 20px 50px -15px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.08);
+    }
+    .card-thumb {
+      aspect-ratio: 16/10;
+      background: linear-gradient(145deg, #1d1d22, #0f0f13);
+      border: 1px solid rgba(255,255,255,.04);
+      display: flex; align-items:center; justify-content:center;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-thumb img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      padding: 16px;
+      transition: transform .4s;
+    }
+    .channel-card:hover .card-thumb img { transform: scale(1.06); }
+
+    /* Fallback initials */
+    .card-initials {
+      width:100%; height:100%;
+      display: flex; align-items:center; justify-content:center;
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: rgba(255,255,255,.9);
+      letter-spacing: -.05em;
+    }
+
+    /* Live badge */
+    .live-badge {
+      position: absolute;
+      top: 8px; left: 8px;
+      display: inline-flex; align-items:center; gap:5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      font-size: 10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+      color:#fff;
+      box-shadow: 0 2px 10px rgba(229,9,20,.5);
+    }
+    .live-dot {
+      width:6px; height:6px; border-radius:50%; background:#fff;
+      animation: livePulse 2s infinite;
+    }
+
+    /* Fav button */
+    .fav-btn {
+      position: absolute;
+      top: 8px; right: 8px;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: rgba(0,0,0,.6);
+      backdrop-filter: blur(4px);
+      display: flex; align-items:center; justify-content:center;
+      transition: background .2s;
+      border: none;
+      cursor: pointer;
+    }
+    .fav-btn:hover { background: rgba(0,0,0,.85); }
+    .fav-btn.active { background: var(--accent); }
+    .fav-btn svg { width:13px; height:13px; color:#fff; }
+
+    /* Play overlay */
+    .play-overlay {
+      position: absolute; inset:0;
+      background: linear-gradient(to top, rgba(0,0,0,.9) 0%, rgba(0,0,0,.25) 50%, transparent 100%);
+      opacity: 0;
+      transition: opacity .25s;
+      display: flex; align-items:flex-end; padding:10px;
+    }
+    .channel-card:hover .play-overlay { opacity: 1; }
+    .play-btn-sm {
+      display: flex; align-items:center; gap:7px; color:#fff;
+    }
+    .play-circle {
+      width:34px; height:34px; border-radius:50%;
+      background:#fff; color:#000;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .play-circle svg { width:14px; height:14px; margin-left:2px; }
+    .play-label { font-size:.8rem; font-weight:700; }
+
+    .card-info { padding: 10px 10px 4px; }
+    .card-name {
+      font-size: .85rem; font-weight: 700;
+      color: #fff; margin-bottom:3px;
+      overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    }
+    .card-cat { font-size:.72rem; color:rgba(255,255,255,.45); }
+
+    /* Grid variant (channels page) */
+    .channels-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 16px;
+      padding: 0 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    .channels-grid .channel-card { width: 100%; }
+
+    /* =====================================================
+       PLAYER PAGE
+    ===================================================== */
+    #player-page {
+      padding-top: 76px;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding-left: 24px;
+      padding-right: 24px;
+      padding-bottom: 48px;
+    }
+    .breadcrumb {
+      display: flex; align-items:center; gap:8px;
+      font-size:.8rem; color:rgba(255,255,255,.45);
+      margin-bottom:16px; flex-wrap:wrap;
+    }
+    .breadcrumb a { cursor:pointer; transition:color .2s; }
+    .breadcrumb a:hover { color:#fff; }
+    .breadcrumb-sep { color:rgba(255,255,255,.25); }
+
+    .player-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 20px;
+    }
+    @media(max-width:900px){ .player-layout { grid-template-columns:1fr; } }
+
+    /* Video container */
+    .video-wrap {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255,255,255,.06);
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+      aspect-ratio: 16/9;
+    }
+    #player-video {
+      width:100%; height:100%;
+      display:block;
+      background:#000;
+      outline:none;
+    }
+    /* Buffer overlay */
+    .buffer-bar {
+      position:absolute; bottom:0; left:0; right:0;
+      height:2px; background:rgba(255,255,255,.1); pointer-events:none;
+    }
+    .buffer-fill {
+      height:100%; background:rgba(255,255,255,.35);
+      transition: width .3s;
+    }
+
+    /* Health pill */
+    .health-pill {
+      position:absolute; top:12px; left:12px;
+      display:inline-flex; align-items:center; gap:6px;
+      padding: 4px 11px;
+      border-radius:999px;
+      font-size:.72rem;
+      border:1px solid;
+      backdrop-filter:blur(8px);
+      pointer-events:none;
+    }
+    .health-dot { width:6px; height:6px; border-radius:50%; }
+    .health-playing { background:rgba(34,197,94,.15); border-color:rgba(34,197,94,.35); color:rgb(134,239,172); }
+    .health-playing .health-dot { background:#4ade80; }
+    .health-loading { background:rgba(234,179,8,.15); border-color:rgba(234,179,8,.35); color:rgb(253,224,71); }
+    .health-loading .health-dot { background:#facc15; animation:spin 1s linear infinite; border-radius:0; clip-path:none; }
+    .health-error { background:rgba(239,68,68,.15); border-color:rgba(239,68,68,.35); color:rgb(252,165,165); }
+    .health-error .health-dot { background:#f87171; }
+
+    /* Custom controls */
+    .player-controls {
+      position:absolute; inset-x:0; bottom:0;
+      padding:12px 16px;
+      background: linear-gradient(to top, rgba(0,0,0,.92), transparent);
+      display:flex; align-items:center; gap:14px;
+      transition: opacity .3s;
+    }
+    .player-controls.hidden-ctrl { opacity:0; pointer-events:none; }
+    .ctrl-btn { color:#fff; display:flex; align-items:center; justify-content:center; transition:color .2s; }
+    .ctrl-btn:hover { color:var(--accent); }
+    .ctrl-btn svg { width:22px; height:22px; }
+    .volume-range {
+      width:80px; accent-color:var(--accent);
+      cursor:pointer;
+    }
+    .ctrl-spacer { flex:1; }
+
+    /* Quality dropdown */
+    .quality-wrap { position:relative; }
+    .quality-menu {
+      position:absolute; bottom:calc(100% + 8px); right:0;
+      background:rgba(17,17,22,.97);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:10px;
+      overflow:hidden;
+      min-width:130px;
+      box-shadow:0 20px 50px rgba(0,0,0,.7);
+    }
+    .quality-opt {
+      display:block; width:100%;
+      padding:9px 16px;
+      font-size:.82rem; text-align:left;
+      color:rgba(255,255,255,.8);
+      cursor:pointer; transition:background .15s;
+      border:none; background:none; font-family:inherit;
+    }
+    .quality-opt:hover { background:rgba(255,255,255,.07); color:#fff; }
+    .quality-opt.active { color:var(--accent); }
+
+    /* Big center play button */
+    .center-play {
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      pointer-events:none;
+    }
+    .center-play-btn {
+      width:72px; height:72px; border-radius:50%;
+      background:rgba(0,0,0,.65); backdrop-filter:blur(4px);
+      border:1px solid rgba(255,255,255,.15);
+      display:flex; align-items:center; justify-content:center;
+      color:#fff; transition:opacity .3s;
+      pointer-events:all;
+      cursor:pointer;
+    }
+    .center-play-btn svg { width:30px; height:30px; }
+
+    /* Channel info panel */
+    .channel-info-panel {
+      margin-top:16px;
+      padding:20px 24px;
+      background:var(--surface);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:16px;
+    }
+    .info-top { display:flex; align-items:flex-start; gap:16px; }
+    .info-logo {
+      width:64px; height:64px; border-radius:12px;
+      background:var(--bg-elev); border:1px solid rgba(255,255,255,.06);
+      overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+      font-size:1rem; font-weight:800; color:rgba(255,255,255,.7);
+    }
+    .info-logo img { width:100%; height:100%; object-fit:contain; padding:8px; }
+    .info-details { flex:1; min-width:0; }
+    .info-badges { display:flex; align-items:center; gap:7px; margin-bottom:6px; flex-wrap:wrap; }
+    .info-channel-title { font-size:1.6rem; font-weight:800; letter-spacing:-.02em; color:#fff; }
+    .info-desc {
+      margin-top:8px;
+      font-size:.88rem; color:rgba(255,255,255,.65); line-height:1.65;
+    }
+    .info-actions { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+    .info-btn {
+      display:inline-flex; align-items:center; gap:7px;
+      padding:10px 20px; border-radius:8px; font-size:.84rem; font-weight:700;
+      cursor:pointer; transition:all .2s; border:none; font-family:inherit;
+    }
+    .info-btn svg { width:16px; height:16px; }
+    .info-btn-fav { background:rgba(255,255,255,.1); color:#fff; border:1px solid rgba(255,255,255,.12); }
+    .info-btn-fav:hover { background:rgba(255,255,255,.18); }
+    .info-btn-fav.active { background:var(--accent); border-color:var(--accent); }
+    .info-btn-share { background:rgba(255,255,255,.1); color:#fff; border:1px solid rgba(255,255,255,.12); }
+    .info-btn-share:hover { background:rgba(255,255,255,.18); }
+
+    /* Sidebar */
+    .sidebar { display:flex; flex-direction:column; gap:10px; }
+    .sidebar-title {
+      display:flex; justify-content:space-between; align-items:center;
+      font-size:1rem; font-weight:700; color:#fff; margin-bottom:4px;
+    }
+    .sidebar-title a { font-size:.75rem; color:rgba(255,255,255,.45); transition:color .2s; cursor:pointer; }
+    .sidebar-title a:hover { color:#fff; }
+    .sidebar-card {
+      display:flex; align-items:center; gap:12px;
+      padding:9px 12px; border-radius:12px;
+      cursor:pointer; transition:background .15s; text-decoration:none; color:inherit;
+    }
+    .sidebar-card:hover { background:rgba(255,255,255,.05); }
+    .sidebar-logo {
+      width:52px; height:52px; border-radius:10px;
+      background:var(--surface); border:1px solid rgba(255,255,255,.06);
+      overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+      font-size:.75rem; font-weight:800; color:rgba(255,255,255,.7);
+    }
+    .sidebar-logo img { width:100%; height:100%; object-fit:contain; padding:6px; }
+    .sidebar-info { flex:1; min-width:0; }
+    .sidebar-name { font-size:.84rem; font-weight:600; color:#fff; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .sidebar-cat  { font-size:.72rem; color:rgba(255,255,255,.45); margin-top:2px; }
+
+    /* =====================================================
+       CHANNELS DIRECTORY
+    ===================================================== */
+    #channels-page {
+      padding-top: 88px;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding-left: 24px;
+      padding-right: 24px;
+      padding-bottom: 48px;
+    }
+    .page-header { margin-bottom:28px; }
+    .page-title {
+      font-size:clamp(1.8rem,4vw,3rem);
+      font-weight:900; letter-spacing:-.04em; color:#fff; margin-bottom:6px;
+    }
+    .page-title span { color:var(--accent); }
+    .page-subtitle { font-size:.9rem; color:rgba(255,255,255,.5); }
+
+    .filter-bar {
+      display:flex; flex-wrap:wrap; gap:10px;
+      margin-bottom:24px;
+      position:sticky; top:64px; z-index:50;
+      background:rgba(10,10,11,.92); backdrop-filter:blur(14px);
+      padding:14px 0 14px; margin-left:-24px; margin-right:-24px;
+      padding-left:24px; padding-right:24px;
+      border-bottom:1px solid rgba(255,255,255,.05);
+    }
+    .search-bar-full {
+      position:relative; flex:1; min-width:220px;
+    }
+    .search-bar-full svg {
+      position:absolute; left:14px; top:50%; transform:translateY(-50%);
+      width:17px; height:17px; color:rgba(255,255,255,.4); pointer-events:none;
+    }
+    #dir-search {
+      width:100%;
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:999px;
+      padding:11px 16px 11px 42px;
+      font-size:.875rem; color:#fff;
+      outline:none; font-family:inherit;
+      transition:border-color .2s;
+    }
+    #dir-search::placeholder { color:rgba(255,255,255,.35); }
+    #dir-search:focus { border-color:var(--accent); }
+
+    .dir-chips {
+      display:flex; gap:6px; overflow-x:auto; flex-wrap:nowrap;
+      -ms-overflow-style:none; scrollbar-width:none;
+    }
+    .dir-chips::-webkit-scrollbar { display:none; }
+
+    .results-count { font-size:.82rem; color:rgba(255,255,255,.45); margin-bottom:14px; }
+    .results-count strong { color:#fff; }
+
+    /* =====================================================
+       FOOTER
+    ===================================================== */
+    footer {
+      background:#000;
+      border-top:1px solid rgba(255,255,255,.05);
+      margin-top:48px;
+    }
+    .footer-inner {
+      max-width:1600px; margin:0 auto;
+      padding:48px 24px 24px;
+      display:grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap:40px;
+    }
+    @media(max-width:640px){ .footer-inner { grid-template-columns:1fr; } }
+    .footer-brand p {
+      font-size:.85rem; color:rgba(255,255,255,.5);
+      max-width:320px; line-height:1.65; margin-top:12px;
+    }
+    .footer-social { display:flex; gap:10px; margin-top:18px; }
+    .social-btn {
+      width:36px; height:36px; border-radius:50%;
+      background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09);
+      display:flex; align-items:center; justify-content:center;
+      font-size:.75rem; font-weight:700; color:rgba(255,255,255,.6);
+      cursor:pointer; transition:all .2s;
+    }
+    .social-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
+    .footer-col h4 { font-size:.85rem; font-weight:700; color:#fff; margin-bottom:12px; }
+    .footer-col ul { list-style:none; display:flex; flex-direction:column; gap:8px; }
+    .footer-col ul li a {
+      font-size:.82rem; color:rgba(255,255,255,.5); transition:color .2s;
+      cursor:pointer;
+    }
+    .footer-col ul li a:hover { color:#fff; }
+    .footer-bottom {
+      border-top:1px solid rgba(255,255,255,.05);
+      padding:18px 24px;
+      max-width:1600px; margin:0 auto;
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      flex-wrap:wrap;
+    }
+    .footer-bottom p { font-size:.75rem; color:rgba(255,255,255,.35); }
+
+    /* =====================================================
+       PAGE ROUTER (SPA)
+    ===================================================== */
+    .page { display:none; }
+    .page.active { display:block; animation: fadeIn .3s ease; }
+
+    /* =====================================================
+       TOAST
+    ===================================================== */
+    #toast {
+      position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+      background:#1c1c22; border:1px solid rgba(255,255,255,.1);
+      border-radius:10px; padding:12px 20px;
+      font-size:.85rem; color:#fff;
+      box-shadow:0 10px 40px rgba(0,0,0,.5);
+      z-index:500; opacity:0; transition:opacity .3s;
+      pointer-events:none; white-space:nowrap;
+    }
+    #toast.show { opacity:1; }
+
+    /* =====================================================
+       RESPONSIVE
+    ===================================================== */
+    @media(max-width:768px){
+      .nav-links { display:none; }
+      .hamburger { display:flex; }
+      .nav-search-btn kbd { display:none; }
+      .hero-content { padding-left:16px; padding-right:16px; padding-bottom:64px; }
+      .section-head, .category-chips, .channel-row { padding-left:16px; padding-right:16px; }
+      .channels-grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); padding:0 16px; }
+      .footer-inner { padding:32px 16px 20px; }
+      .player-controls .volume-range { display:none; }
+      #player-page, #channels-page { padding-left:16px; padding-right:16px; }
+    }
+    @media(max-width:480px){
+      .channel-card { width: 155px; }
+      .hero-title { font-size:2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ====================================================
+     NAVBAR
+===================================================== -->
+<nav id="navbar" role="navigation" aria-label="Main navigation">
+  <div class="nav-inner">
+    <div class="nav-logo" onclick="showPage('home')" style="cursor:pointer;" aria-label="AR TVStream home">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6v2H7v2h10v-2h-2v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z"/></svg>
+      </div>
+      <div class="nav-logo-text"><span>AR</span> TVStream</div>
+    </div>
+
+    <ul class="nav-links">
+      <li><a onclick="showPage('home')" style="cursor:pointer;">Home</a></li>
+      <li><a onclick="showPage('channels')" style="cursor:pointer;">Live TV</a></li>
+      <li><a onclick="showPage('home');setTimeout(()=>document.getElementById('sec-trending')?.scrollIntoView({behavior:'smooth'}),100)" style="cursor:pointer;">Trending</a></li>
+      <li><a onclick="showPage('home');setTimeout(()=>document.getElementById('sec-categories')?.scrollIntoView({behavior:'smooth'}),100)" style="cursor:pointer;">Categories</a></li>
+    </ul>
+
+    <div class="nav-spacer"></div>
+
+    <button class="nav-search-btn" onclick="openSearch()" aria-label="Open search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span>Search</span>
+      <kbd>⌘K</kbd>
+    </button>
+
+    <button class="hamburger" id="hamburger" onclick="toggleMobileNav()" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+
+  <!-- Mobile nav -->
+  <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="Mobile navigation">
+    <a onclick="showPage('home');closeMobileNav()">🏠 Home</a>
+    <a onclick="showPage('channels');closeMobileNav()">📺 Live TV</a>
+    <a onclick="openSearch();closeMobileNav()">🔍 Search Channels</a>
+    <a onclick="showPage('home');closeMobileNav();setTimeout(()=>document.getElementById('sec-trending')?.scrollIntoView({behavior:'smooth'}),100)">🔥 Trending</a>
+    <a onclick="showPage('home');closeMobileNav();setTimeout(()=>document.getElementById('sec-categories')?.scrollIntoView({behavior:'smooth'}),100)">📂 Categories</a>
+  </div>
+</nav>
+
+<!-- ====================================================
+     SEARCH MODAL
+===================================================== -->
+<div id="search-overlay" role="dialog" aria-modal="true" aria-label="Search" onclick="closeSearch(event)">
+  <div class="search-box" onclick="event.stopPropagation()">
+    <div class="search-input-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search-input" type="text" placeholder="Search channels, categories, countries…" autocomplete="off" oninput="handleSearch(this.value)" aria-label="Search channels" />
+      <span class="search-esc">ESC</span>
+    </div>
+    <div id="search-results"></div>
+  </div>
+</div>
+
+<!-- ====================================================
+     TOAST
+===================================================== -->
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ====================================================
+     HOME PAGE
+===================================================== -->
+<div id="page-home" class="page active">
+
+  <!-- Hero Banner -->
+  <section id="hero" role="banner">
+    <div class="hero-bg"></div>
+    <div class="hero-bg-blur" id="hero-bg-blur"></div>
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <div class="hero-badge">
+        <div class="hero-dot"></div>
+        Featured · Live Now
+      </div>
+      <h1 class="hero-title" id="hero-title">Loading…</h1>
+      <div class="hero-meta" id="hero-meta"></div>
+      <p class="hero-desc" id="hero-desc">Start streaming in crystal-clear quality, right now.</p>
+      <div class="hero-actions">
+        <button class="btn-primary" id="hero-watch-btn" onclick="">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5Z"/></svg>
+          Watch Now
+        </button>
+        <button class="btn-secondary" id="hero-fav-btn">
+          <svg id="hero-fav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.35-7-10a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5.65-7 10-7 10Z"/></svg>
+          My List
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page Content -->
+  <div class="page-content">
+
+    <!-- Recently Watched -->
+    <div id="sec-recent" class="section" style="display:none;">
+      <div class="section-head">
+        <h2 class="section-title">▶ Continue Watching</h2>
+      </div>
+      <div class="channel-row-wrap">
+        <button class="row-arrow left"  onclick="scrollRow('recent',-1)" aria-label="Scroll left"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg></div></button>
+        <div class="channel-row" id="row-recent"></div>
+        <button class="row-arrow right" onclick="scrollRow('recent', 1)" aria-label="Scroll right"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></div></button>
+      </div>
+    </div>
+
+    <!-- Favourites -->
+    <div id="sec-favs" class="section" style="display:none;">
+      <div class="section-head">
+        <h2 class="section-title">❤️ Your Favourites</h2>
+      </div>
+      <div class="channel-row-wrap">
+        <button class="row-arrow left"  onclick="scrollRow('favs',-1)" aria-label="Scroll left"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg></div></button>
+        <div class="channel-row" id="row-favs"></div>
+        <button class="row-arrow right" onclick="scrollRow('favs', 1)" aria-label="Scroll right"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></div></button>
+      </div>
+    </div>
+
+    <!-- Trending -->
+    <div id="sec-trending" class="section">
+      <div class="section-head">
+        <h2 class="section-title">🔥 Trending Now</h2>
+        <span class="section-view-all" onclick="showPage('channels')">View all →</span>
+      </div>
+      <div class="channel-row-wrap">
+        <button class="row-arrow left"  onclick="scrollRow('trending',-1)" aria-label="Scroll left"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg></div></button>
+        <div class="channel-row" id="row-trending"></div>
+        <button class="row-arrow right" onclick="scrollRow('trending', 1)" aria-label="Scroll right"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></div></button>
+      </div>
+    </div>
+
+    <!-- Category Chips -->
+    <div id="sec-categories" class="category-chips" role="navigation" aria-label="Browse by category"></div>
+
+    <!-- Category Rows (rendered dynamically) -->
+    <div id="category-rows"></div>
+
+  </div>
+</div><!-- /home page -->
+
+<!-- ====================================================
+     CHANNELS DIRECTORY PAGE
+===================================================== -->
+<div id="page-channels" class="page">
+  <div id="channels-page">
+    <div class="page-header">
+      <h1 class="page-title">Live TV <span>Channels</span></h1>
+      <p class="page-subtitle" id="channels-subtitle">Browse all channels across all categories.</p>
+    </div>
+    <div class="filter-bar">
+      <div class="search-bar-full">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="dir-search" type="text" placeholder="Search channels, categories, countries…" oninput="filterDirectory()" aria-label="Search channels" />
+      </div>
+      <div class="dir-chips" id="dir-chips" role="group" aria-label="Category filter"></div>
+    </div>
+    <p class="results-count" id="results-count"></p>
+    <div class="channels-grid" id="channels-grid"></div>
+  </div>
+</div>
+
+<!-- ====================================================
+     PLAYER PAGE
+===================================================== -->
+<div id="page-player" class="page">
+  <div id="player-page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a onclick="showPage('home')">Home</a>
+      <span class="breadcrumb-sep">/</span>
+      <a onclick="showPage('channels')">Channels</a>
+      <span class="breadcrumb-sep">/</span>
+      <a id="bread-cat" onclick=""></a>
+      <span class="breadcrumb-sep">/</span>
+      <span id="bread-name" style="color:rgba(255,255,255,.8)"></span>
+    </nav>
+
+    <div class="player-layout">
+      <!-- Left: Player + Info -->
+      <div>
+        <!-- Video -->
+        <div class="video-wrap" id="video-wrap">
+          <video id="player-video" playsinline></video>
+          <div class="buffer-bar"><div class="buffer-fill" id="buffer-fill" style="width:0%"></div></div>
+
+          <!-- Health pill -->
+          <div class="health-pill health-loading" id="health-pill">
+            <div class="health-dot"></div>
+            <span id="health-text">Loading…</span>
+          </div>
+
+          <!-- Center play btn -->
+          <div class="center-play" id="center-play">
+            <button class="center-play-btn" id="center-play-btn" onclick="togglePlay()" aria-label="Play/Pause">
+              <svg id="center-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5Z"/></svg>
+            </button>
+          </div>
+
+          <!-- Controls -->
+          <div class="player-controls" id="player-controls">
+            <button class="ctrl-btn" onclick="togglePlay()" id="play-pause-btn" aria-label="Play/Pause">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5Z"/></svg>
+            </button>
+            <button class="ctrl-btn" onclick="toggleMute()" id="mute-btn" aria-label="Mute/Unmute">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/></svg>
+            </button>
+            <input type="range" class="volume-range" id="volume-range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)" aria-label="Volume" />
+            <div class="ctrl-spacer"></div>
+            <div class="quality-wrap" id="quality-wrap" style="display:none;">
+              <button class="ctrl-btn" onclick="toggleQualityMenu()" aria-label="Quality">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              </button>
+              <div class="quality-menu hidden" id="quality-menu"></div>
+            </div>
+            <button class="ctrl-btn" onclick="toggleFullscreen()" aria-label="Fullscreen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>
+            </button>
+          </div>
+        </div><!-- /video-wrap -->
+
+        <!-- Channel info panel -->
+        <div class="channel-info-panel">
+          <div class="info-top">
+            <div class="info-logo" id="info-logo">
+              <img id="info-logo-img" src="" alt="" onerror="this.style.display='none';document.getElementById('info-logo-txt').style.display='flex'" />
+              <span id="info-logo-txt" style="display:none"></span>
+            </div>
+            <div class="info-details">
+              <div class="info-badges" id="info-badges"></div>
+              <h1 class="info-channel-title" id="info-title"></h1>
+            </div>
+          </div>
+          <p class="info-desc" id="info-desc"></p>
+          <div class="info-actions">
+            <button class="info-btn info-btn-fav" id="info-fav-btn" onclick="toggleInfoFav()">
+              <svg id="info-fav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.35-7-10a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5.65-7 10-7 10Z"/></svg>
+              <span id="info-fav-text">Add to My List</span>
+            </button>
+            <button class="info-btn info-btn-share" onclick="shareChannel()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+              Share
+            </button>
+          </div>
+        </div>
+
+        <!-- More in category row -->
+        <div id="related-row-section" style="margin-top:28px; display:none;">
+          <div class="section-head" style="padding:0; margin-bottom:12px;">
+            <h2 class="section-title" id="related-row-title">More in …</h2>
+          </div>
+          <div class="channel-row-wrap">
+            <div class="channel-row" id="related-row"></div>
+          </div>
+        </div>
+      </div><!-- /left col -->
+
+      <!-- Right: Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-title">
+          <span>Related Channels</span>
+          <a id="sidebar-view-all" onclick="">View all →</a>
+        </div>
+        <div id="sidebar-list"></div>
+      </aside>
+    </div><!-- /player-layout -->
+  </div>
+</div><!-- /player page -->
+
+<!-- ====================================================
+     FOOTER
+===================================================== -->
+<footer role="contentinfo">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="nav-logo">
+        <div class="nav-logo-icon">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6v2H7v2h10v-2h-2v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z"/></svg>
+        </div>
+        <div class="nav-logo-text"><span>AR</span> TVStream</div>
+      </div>
+      <p>AR TVStream — stream hundreds of live TV channels in crystal-clear quality. News, sports, movies, kids and more. Built for speed, designed for you.</p>
+      <div class="footer-social">
+        <div class="social-btn">T</div>
+        <div class="social-btn">Y</div>
+        <div class="social-btn">I</div>
+        <div class="social-btn">D</div>
+      </div>
+    </div>
+    <div class="footer-col">
+      <h4>Explore</h4>
+      <ul>
+        <li><a onclick="showPage('home')">Home</a></li>
+        <li><a onclick="showPage('channels')">All Channels</a></li>
+        <li><a onclick="showPage('home');setTimeout(()=>document.getElementById('sec-trending')?.scrollIntoView({behavior:'smooth'}),100)">Trending</a></li>
+        <li><a onclick="showPage('home');setTimeout(()=>document.getElementById('sec-categories')?.scrollIntoView({behavior:'smooth'}),100)">Categories</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Company</h4>
+      <ul>
+        <li><a>About</a></li>
+        <li><a>Privacy Policy</a></li>
+        <li><a>Terms of Service</a></li>
+        <li><a>Contact Us</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p id="footer-year">© 2025 AR TVStream. All rights reserved.</p>
+    <p>Powered by HLS.js · Premium streaming, zero buffering.</p>
+  </div>
+</footer>
+
+<!-- ====================================================
+     JAVASCRIPT
+===================================================== -->
+<script>
+/* =====================================================
+   CHANNEL DATA CATALOG
+   To add channels: add entries to CHANNELS array below.
+   Fields: id, name, logo, streamUrl, category, country, isLive, popularity
+===================================================== */
+const CHANNELS = [
+  // ── BANGLA ENTERTAINMENT ─────────────────────────
+  { id:"bn-ananda",     name:"Ananda TV",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/ananda-tv-bd.png",       streamUrl:"https://tvsen6.aynaott.com/anandatv/index.m3u8?e=1779283759&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=504b9350b4703116ca4ab20e4013288e",       category:"Bangla Entertainment", country:"BD", isLive:true, popularity:80 },
+  { id:"bn-banglatv",   name:"Bangla TV",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/bangla-tv-bd.png",        streamUrl:"https://tvsen6.aynaott.com/banglatv/index.m3u8?e=1779283758&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=f3e9e2737e35147900c0f4add619ead6",        category:"Bangla Entertainment", country:"BD", isLive:true, popularity:78 },
+  { id:"bn-channel9",   name:"Channel 9",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/channel-9-bd.png",        streamUrl:"https://tvsen6.aynaott.com/channel9/index.m3u8?e=1779283756&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=6d1662351f39dd5277df069a01f46fee",        category:"Bangla Entertainment", country:"BD", isLive:true, popularity:75 },
+  { id:"bn-duronto",    name:"Duronto TV",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/duronto-tv-bd.png",       streamUrl:"https://tvsen6.aynaott.com/durontotv-live/index.m3u8?e=1779283757&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=3da514e08a15c80daed60a18b3f423fa",       category:"Bangla Entertainment", country:"BD", isLive:true, popularity:70 },
+  { id:"bn-boishakhi",  name:"Boishakhi TV",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/boishakhi-tv-bd.png",     streamUrl:"https://tvsen6.aynaott.com/boishakhitv/index.m3u8?e=1779283755&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=f3f4ec98ffbd9567c21e8b2ee98e32d5",     category:"Bangla Entertainment", country:"BD", isLive:true, popularity:73 },
+  { id:"bn-deshtv",     name:"Desh TV",          logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/desh-tv-bd.png",          streamUrl:"https://tvsen6.aynaott.com/deshtv/index.m3u8?e=1779283755&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=9cf4584fd86e1427935f23b30fd28799",          category:"Bangla Entertainment", country:"BD", isLive:true, popularity:76 },
+  { id:"bn-rtvhd",      name:"Rtv HD",           logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/rtv-bd.png",              streamUrl:"https://tvsen5.aynaott.com/RtvHD/index.m3u8?e=1779283751&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=678f1f8ec03b1af7b76d013d33f45198",              category:"Bangla Entertainment", country:"BD", isLive:true, popularity:86 },
+  { id:"bn-atn",        name:"ATN Bangla",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/atn-bangla-bd.png",       streamUrl:"https://tvsen5.aynaott.com/atnbangla/index.m3u8?e=1779283752&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=e20058ae495a80a83ec09cb9d82b9253",       category:"Bangla Entertainment", country:"BD", isLive:true, popularity:81 },
+  { id:"bn-banglavision",name:"Banglavision",    logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/banglavision-bd.png",     streamUrl:"https://tvsen5.aynaott.com/banglavision/index.m3u8?e=1779283750&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=c6bb7760d6eb9b999205a81ca4f4f51c",     category:"Bangla Entertainment", country:"BD", isLive:true, popularity:84 },
+  { id:"bn-channeli",   name:"Channel i",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/channel-i-bd.png",        streamUrl:"https://tvsen6.aynaott.com/channeli/index.m3u8?e=1779283749&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=1d2782c406bc6c9f853716c3dc41a439",        category:"Bangla Entertainment", country:"BD", isLive:true, popularity:88 },
+  { id:"bn-asian",      name:"Asian TV",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/asian-tv-bd.png",         streamUrl:"https://tvsen6.aynaott.com/asiantv/index.m3u8?e=1779283756&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=46e2c2d74460202bdd6638ed54273e2a",         category:"Bangla Entertainment", country:"BD", isLive:true, popularity:74 },
+  { id:"bn-ntv",        name:"NTV",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/ntv-bd.png",              streamUrl:"https://tvsen5.aynaott.com/ntvbd/index.m3u8?e=1779283750&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=dac30ebda5dba60e895e85ddee645992",              category:"Bangla Entertainment", country:"BD", isLive:true, popularity:90 },
+  { id:"bn-global",     name:"Global TV HD",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/global-tv-bd.png",        streamUrl:"https://tvsen6.aynaott.com/globaltvhd/index.m3u8?e=1779283760&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=9877fe1456ffd7b4e155ff0dc042c176",        category:"Bangla Entertainment", country:"BD", isLive:true, popularity:79 },
+  { id:"bn-maasranga",  name:"Maasranga TV",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/maasranga-tv-bd.png",     streamUrl:"https://tvsen5.aynaott.com/maasrangatv/index.m3u8?e=1779283753&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=d29aadd6d2d6f7a0a28fabc7830ae6e3",     category:"Bangla Entertainment", country:"BD", isLive:true, popularity:82 },
+  { id:"bn-satv",       name:"SA TV",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/sa-tv-bd.png",            streamUrl:"https://tvsen6.aynaott.com/satv/index.m3u8?e=1779283757&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=336f19de5e4aacae753d7524d86d1a89",            category:"Bangla Entertainment", country:"BD", isLive:true, popularity:72 },
+  { id:"bn-etv",        name:"ETV",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/etv-bd.png",              streamUrl:"https://tvsen6.aynaott.com/etv/index.m3u8?e=1779283752&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=2c4b5c7a7044076e38b667d37971baec",              category:"Bangla Entertainment", country:"BD", isLive:true, popularity:77 },
+  { id:"bn-deepto",     name:"Deepto TV HD",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/deepto-tv-bd.png",        streamUrl:"https://tvsen5.aynaott.com/DeeptoTVHD/index.m3u8?e=1779283753&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=12455a1472f0cbf29e22967cc44a49c0",        category:"Bangla Entertainment", country:"BD", isLive:true, popularity:85 },
+  { id:"bn-somoy",      name:"Somoy TV",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/somoy-tv-bd.png",         streamUrl:"https://tvsen6.aynaott.com/somoytv/index.m3u8?e=1779283766&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=269246b8a31fb3a656624d71e10e447d",         category:"News",                  country:"BD", isLive:true, popularity:92 },
+  { id:"bn-jamuna",     name:"Jamuna TV",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/jamuna-tv-bd.png",        streamUrl:"https://tvsen6.aynaott.com/jamunatv/index.m3u8?e=1779283771&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=2592d440f00d65738bd7f6c5158ce486",        category:"News",                  country:"BD", isLive:true, popularity:86 },
+  { id:"bn-ekattor",    name:"Ekattor TV",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/ekattor-tv-bd.png",       streamUrl:"https://tvsen6.aynaott.com/ekattorbdtv/index.m3u8?e=1779283770&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=dc7810d37e97e9d5ef235e0781255c24",       category:"News",                  country:"BD", isLive:true, popularity:78 },
+  { id:"bn-dbc",        name:"DBC News",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/dbc-news-bd.png",         streamUrl:"https://tvsen6.aynaott.com/dbcnews/index.m3u8?e=1779283768&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=9e5c2851814ffe8483f21f50dfbcb4b9",         category:"News",                  country:"BD", isLive:true, popularity:82 },
+  { id:"bn-news24",     name:"News24",           logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/news24-bd.png",           streamUrl:"https://tvsen6.aynaott.com/news24/index.m3u8?e=1779283769&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=a773d74ac7f54526f02c2840c88335fa",           category:"News",                  country:"BD", isLive:true, popularity:84 },
+  // ── SPORTS ────────────────────────────────────────
+  { id:"sp-tsports",    name:"T Sports HD",      logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/t-sports-bd.png",         streamUrl:"https://tvsen7.aynaott.com/tsports-hd/index.m3u8?e=1779283784&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=3b4c5a2cfa872fa7f91ffbfb4aa0f658",         category:"Sports", country:"BD", isLive:true, popularity:96 },
+  { id:"sp-espn",       name:"ESPN",             logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/espn-us.png",          streamUrl:"https://tvsen5.aynaott.com/espn/index.m3u8?e=1779283793&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=cf2b4cb8b6c96ab86daee4299c792295",          category:"Sports", country:"US", isLive:true, popularity:95 },
+  { id:"sp-nfl",        name:"NFL Network",      logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/nfl-network-us.png",   streamUrl:"https://tvsen6.aynaott.com/nfl/index.m3u8?e=1779283803&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=1b632116fe249e5c6c5307adc395a1ec",            category:"Sports", country:"US", isLive:true, popularity:91 },
+  { id:"sp-willow",     name:"Willow HD",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/willow-cricket-us.png",streamUrl:"https://tvsen5.aynaott.com/willowhd/index.m3u8?e=1779283803&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=2fe7bf4f892cf09f80087b8146545bad",       category:"Sports", isLive:true, popularity:88 },
+  { id:"sp-ptv",        name:"PTV Sports",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/pakistan/ptv-sports-pk.png",         streamUrl:"https://tvsen5.aynaott.com/PtvSports/index.m3u8?e=1779283784&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=db1789e36c278bf538489fac263e0ffb",         category:"Sports", country:"PK", isLive:true, popularity:87 },
+  { id:"sp-fox2",       name:"Fox Sports 2",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/fox-sports-2-us.png",  streamUrl:"https://tvsen7.aynaott.com/foxsports2/index.m3u8?e=1779283790&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=cbb7f40b4af7be51a91e0629a5ac7238",  category:"Sports", isLive:true, popularity:84 },
+  { id:"sp-bein",       name:"beIN Sports",      logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/qatar/bein-sports-qa.png",           streamUrl:"https://bein-esp-xumo.amagi.tv/playlistR1080p.m3u8",                                                                                                category:"Sports", isLive:true, popularity:86 },
+  { id:"sp-tsn1",       name:"TSN 1",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/canada/tsn-1-ca.png",                streamUrl:"https://tvsen7.aynaott.com/tsn1/index.m3u8?e=1779283805&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=e5ce886378c54bd381b9833b5d57649a",                category:"Sports", country:"CA", isLive:true },
+  { id:"sp-golf",       name:"Golf Channel",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/golf-channel-us.png",  streamUrl:"https://tvsen6.aynaott.com/golfchannel/index.m3u8?e=1779283789&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=56943a1262fd47843d1dbaaaf88363bc",  category:"Sports", isLive:true },
+  { id:"sp-talksport",  name:"talkSPORT",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-kingdom/talksport-uk.png",    streamUrl:"https://tvsen6.aynaott.com/talkSPORT/index.m3u8?e=1779283794&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=24b590ae2b7927c00a9acc3a97bc5d86",    category:"Sports", country:"UK", isLive:true },
+  // ── NEWS ──────────────────────────────────────────
+  { id:"nw-cnn",        name:"CNN",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/cnn-us.png",           streamUrl:"https://tvsen6.aynaott.com/cnn/index.m3u8?e=1779283771&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=c376091ef0bd820afc51b7df095890ad",           category:"News", country:"US", isLive:true, popularity:95 },
+  { id:"nw-sky",        name:"Sky News",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-kingdom/sky-news-uk.png",     streamUrl:"https://tvsen5.aynaott.com/skynews/index.m3u8?e=1779283779&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=0c0ad5384d413ff6aafd6e3acbe17cb3",     category:"News", country:"UK", isLive:true, popularity:89 },
+  { id:"nw-abc",        name:"ABC News",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/abc-news-us.png",      streamUrl:"https://tvsen6.aynaott.com/AbcNews/index.m3u8?e=1779283763&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=6768af084e787f0340bb860898c7323b",      category:"News", country:"US", isLive:true, popularity:90 },
+  { id:"nw-ndtv",       name:"NDTV 24x7",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/india/ndtv-24x7-in.png",             streamUrl:"https://ndtv24x7elemarchana.akamaized.net/hls/live/2003678-b/ndtv24x7/masterb_720p@3.m3u8",                                                     category:"News", country:"IN", isLive:true, popularity:86 },
+  { id:"nw-aje",        name:"Al Jazeera",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/qatar/al-jazeera-english-qa.png",    streamUrl:"https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8",                                                                                         category:"News", country:"QA", isLive:true, popularity:88 },
+  { id:"nw-dw",         name:"DW English",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/germany/dw-english-de.png",          streamUrl:"https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/master.m3u8",                                                                  category:"News", country:"DE", isLive:true },
+  { id:"nw-trt",        name:"TRT World",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/turkey/trt-world-tr.png",            streamUrl:"https://tv-trtworld.medya.trt.com.tr/master.m3u8",                                                                                               category:"News", country:"TR", isLive:true },
+  { id:"nw-cgtn",       name:"CGTN",             logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/china/cgtn-cn.png",                  streamUrl:"https://news.cgtn.com/resource/live/english/cgtn-news.m3u8",                                                                                     category:"News", country:"CN", isLive:true },
+  { id:"nw-france24",   name:"France 24",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/france/france-24-fr.png",            streamUrl:"https://a-cdn.klowdtv.com/live2/france24_720p/chunks.m3u8",                                                                                      category:"News", country:"FR", isLive:true },
+  { id:"nw-cnbc",       name:"CNBC",             logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/cnbc-us.png",          streamUrl:"https://tvsen6.aynaott.com/cnbc/index.m3u8?e=1779283878&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=c2df62f70129f9cc7e25ecbdc050b59b",          category:"News", country:"US", isLive:true, popularity:84 },
+  { id:"nw-msnbc",      name:"MSNBC",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/msnbc-us.png",         streamUrl:"https://tvsen6.aynaott.com/msnbc/index.m3u8?e=1779283880&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=52aa596396f3495ef93e44de7133e626",         category:"News", country:"US", isLive:true },
+  { id:"nw-rt",         name:"RT News",          logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/russia/rt-news-ru.png",              streamUrl:"https://rt-glb.rttv.com/live/rtnews/playlist.m3u8",                                                                                              category:"News", country:"RU", isLive:true },
+  { id:"nw-alarabiya",  name:"Al Arabiya",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-arab-emirates/al-arabiya-ae.png",streamUrl:"https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8",                                                                    category:"News", country:"AE", isLive:true },
+  // ── MOVIES ────────────────────────────────────────
+  { id:"mv-hbo",        name:"HBO",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/hbo-us.png",           streamUrl:"https://tvsen5.aynaott.com/hbo/index.m3u8?e=1779283863&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=e4e97ebbe24cbdf38c9cd086323b3039",           category:"Movies", country:"US", isLive:true, popularity:97 },
+  { id:"mv-hbo2",       name:"HBO 2",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/hbo-2-us.png",         streamUrl:"https://tvsen7.aynaott.com/hbo2/index.m3u8?e=1779283871&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=c965d65d5d57410abd166c88e5c70c8b",         category:"Movies", country:"US", isLive:true, popularity:90 },
+  { id:"mv-amc",        name:"AMC",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/amc-us.png",           streamUrl:"https://tvsen6.aynaott.com/amc/index.m3u8?e=1779283842&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=021858f1b00e00e96d1c4781ed44da4c",           category:"Movies", country:"US", isLive:true, popularity:88 },
+  { id:"mv-fx",         name:"FX",               logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/fx-us.png",            streamUrl:"https://tvsen7.aynaott.com/fx/index.m3u8?e=1779283870&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=6a5cabf0ab9a0d4bc794ec00af1f0371",            category:"Movies", country:"US", isLive:true, popularity:85 },
+  { id:"mv-syfy",       name:"SYFY",             logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/syfy-us.png",          streamUrl:"https://tvsen7.aynaott.com/syfy/index.m3u8?e=1779283874&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=e8228a5c9face446d6cc4fd3aa7e6287",          category:"Movies", country:"US", isLive:true },
+  // ── ENTERTAINMENT ─────────────────────────────────
+  { id:"en-comedy",     name:"Comedy Central",   logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/comedy-central-us.png",streamUrl:"https://tvsen7.aynaott.com/comedycentral/index.m3u8?e=1779283868&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=dee438a9c2f015c824a618447e11d623",category:"Entertainment", isLive:true, popularity:88 },
+  { id:"en-bravo",      name:"Bravo",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/bravo-us.png",         streamUrl:"https://tvsen7.aynaott.com/bravo/index.m3u8?e=1779283867&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=a60fb7d13dd4ea9bfa8669b1fc29a53c",         category:"Entertainment", isLive:true },
+  { id:"en-cbs",        name:"CBS",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/cbs-us.png",           streamUrl:"https://tvsen7.aynaott.com/cbs/index.m3u8?e=1779283878&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=38581bcdfcfefaccc60cd13023d0c783",           category:"Entertainment", country:"US", isLive:true, popularity:86 },
+  { id:"en-lifetime",   name:"Lifetime",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/lifetime-us.png",      streamUrl:"https://tvsen7.aynaott.com/lifetime/index.m3u8?e=1779283872&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=68ae0dcb6c7f8191fdf0362cf9a7ec37",      category:"Entertainment", isLive:true },
+  { id:"en-mtv",        name:"MTV",              logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/mtv-us.png",           streamUrl:"https://tvsen6.aynaott.com/mtv/index.m3u8?e=1779283879&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=eabe7b33941d288d3e5759384db43d1c",           category:"Music",         isLive:true, popularity:89 },
+  { id:"en-dangal",     name:"Dangal",           logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/india/dangal-tv-in.png",             streamUrl:"https://tvsen6.aynaott.com/Dangal/index.m3u8?e=1779283890&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=0538e40970744c2993c693c596911e2a",             category:"Entertainment", country:"IN", isLive:true, popularity:83 },
+  // ── KIDS ──────────────────────────────────────────
+  { id:"kd-cartoon",    name:"Cartoon Network",  logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/cartoon-network-us.png",streamUrl:"https://tvsen5.aynaott.com/cartoonnetwork/index.m3u8?e=1779283917&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=6f8487c9adac23cedcbca869d7d7a595",category:"Kids", isLive:true, popularity:94 },
+  { id:"kd-disney",     name:"Disney Channel",   logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/disney-channel-us.png",streamUrl:"https://tvsen7.aynaott.com/disney/index.m3u8?e=1779283925&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=edae9ca94bed2313e48e56a9085b496d",      category:"Kids", isLive:true, popularity:92 },
+  { id:"kd-nick",       name:"Nickelodeon",      logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/nickelodeon-us.png",   streamUrl:"https://tvsen7.aynaott.com/nicklodean/index.m3u8?e=1779283926&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=6cbf077eae56bf7598b035f3c466d2b1",   category:"Kids", isLive:true, popularity:90 },
+  { id:"kd-disney-jr",  name:"Disney Jr.",       logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/disney-junior-us.png", streamUrl:"https://tvsen7.aynaott.com/disneyjr/index.m3u8?e=1779283918&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=5269dc1176c26984cb3eff6a2c891c14", category:"Kids", isLive:true },
+  { id:"kd-nick-jr",    name:"Nick Jr.",         logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/nick-jr-us.png",       streamUrl:"https://tvsen5.aynaott.com/nickjr/index.m3u8?e=1779283919&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=4708f179311f53518e4b1a8b697c8c1e",       category:"Kids", isLive:true },
+  { id:"kd-disney-xd",  name:"Disney XD",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/disney-xd-us.png",     streamUrl:"https://tvsen5.aynaott.com/disneyxd/index.m3u8?e=1779283925&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=ffdc9b78c58295f55906f225a10a425c",     category:"Kids", isLive:true },
+  // ── DOCUMENTARY ───────────────────────────────────
+  { id:"dc-natgeo",     name:"National Geographic",logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/national-geographic-us.png",streamUrl:"https://tvsen6.aynaott.com/natgeo/index.m3u8?e=1779283873&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=b98710c5aef12640970c358e3a0472e5",category:"Documentary", isLive:true, popularity:93 },
+  { id:"dc-tlc",        name:"TLC HD",           logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/tlc-us.png",           streamUrl:"https://tvsen6.aynaott.com/tlc_hd/index.m3u8?e=1779283875&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=e1b76eb7edd1d45d50cf85f4bf7a26ef",           category:"Documentary", isLive:true },
+  { id:"dc-bbc-earth",  name:"BBC Earth",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-kingdom/bbc-earth-uk.png",    streamUrl:"https://amg00793-amg00793c6-xumo-us-2669.playouts.now.amagi.tv/BBCStudios-BBCEarthA-hls/playlist540p.m3u8",                                  category:"Documentary", isLive:true, popularity:90 },
+  { id:"dc-discovery",  name:"Discovery Family", logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/discovery-family-us.png",streamUrl:"https://tvsen5.aynaott.com/discoveryfamily/index.m3u8?e=1779283866&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=f8ded49bb7e99514409772c85d44b971",category:"Documentary", isLive:true, popularity:87 },
+  // ── LIFESTYLE ─────────────────────────────────────
+  { id:"ls-food",       name:"Food Network",     logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/food-network-us.png",  streamUrl:"https://tvsen6.aynaott.com/foodnetwork/index.m3u8?e=1779283870&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=dda0004b8e85ccc033f3473846741003",  category:"Lifestyle", isLive:true, popularity:84 },
+  { id:"ls-hgtv",       name:"HGTV",             logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/hgtv-us.png",          streamUrl:"https://tvsen7.aynaott.com/hgtv/index.m3u8?e=1779283871&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=b765b233682cebe7bcfb9cc380cd3353",          category:"Lifestyle", isLive:true },
+  { id:"ls-weather",    name:"The Weather Channel",logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-states/the-weather-channel-us.png",streamUrl:"https://tvsen6.aynaott.com/TheWeatherChannel/index.m3u8?e=1779283877&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=bff83cb7a2fcd3dbef83a9a3c7b969c4",category:"Lifestyle", isLive:true },
+  // ── RELIGIOUS ─────────────────────────────────────
+  { id:"rl-eman",       name:"Eman TV",          logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/bangladesh/iman-tv-bd.png",          streamUrl:"https://tvsen6.aynaott.com/eman/index.m3u8?e=1779283935&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=08f8a7c54838dd4274f8b058bbed710e",          category:"Religious", isLive:true },
+  { id:"rl-madani",     name:"Madani TV",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/pakistan/madani-channel-pk.png",     streamUrl:"https://tvsen7.aynaott.com/MadaniTV/index.m3u8?e=1779283937&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=8e3699711dd88227b533acc570b06a7b",     category:"Religious", isLive:true },
+  { id:"rl-aje",        name:"Al Jazeera Arabic", logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/qatar/al-jazeera-arabic-qa.png",    streamUrl:"https://live-hls-web-aja.getaj.net/AJA/index.m3u8",                                                                                             category:"News", country:"QA", isLive:true },
+  // ── WORLD / TRT ───────────────────────────────────
+  { id:"wd-trt1",       name:"TRT 1",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/turkey/trt-1-tr.png",                streamUrl:"https://tv-trt1.medya.trt.com.tr/master.m3u8",                                                                                                  category:"World", country:"TR", isLive:true },
+  { id:"wd-trt-haber",  name:"TRT Haber",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/turkey/trt-haber-tr.png",            streamUrl:"https://tv-trthaber.medya.trt.com.tr/master.m3u8",                                                                                              category:"News",  country:"TR", isLive:true },
+  { id:"wd-trt-muzik",  name:"TRT Muzik",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/turkey/trt-muzik-tr.png",            streamUrl:"https://tv-trtmuzik.medya.trt.com.tr/master.m3u8",                                                                                              category:"Music", country:"TR", isLive:true },
+  { id:"wd-mbc4",       name:"MBC 4",            logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/united-arab-emirates/mbc-4-ae.png",  streamUrl:"https://mbc4-prod-dub-ak.akamaized.net/out/v1/c08681f81775496ab4afa2bac7ae7638/index.m3u8",                                                    category:"Entertainment", country:"AE", isLive:true },
+  { id:"wd-nhk",        name:"NHK World",        logo:"https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/japan/nhk-world-japan-jp.png",       streamUrl:"https://tvsen6.aynaott.com/nhkworld/index.m3u8?e=1779283773&u=78be6644-0a65-48ec-81a4-089ac65a2619&token=ef0f1eac47ab752c414b7df7414f6f0f",       category:"News", country:"JP", isLive:true, popularity:81 },
+];
+
+/* =====================================================
+   PREFERENCES (localStorage)
+===================================================== */
+function getPrefs(key){try{return JSON.parse(localStorage.getItem(key)||'[]');}catch{return[];}}
+function setPrefs(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch{}}
+
+const FAVS_KEY   = 'artvstream:favs:v1';
+const RECENT_KEY = 'artvstream:recent:v1';
+
+function getFavs()   { return getPrefs(FAVS_KEY); }
+function getRecent() { return getPrefs(RECENT_KEY); }
+function isFav(id)   { return getFavs().includes(id); }
+
+function toggleFav(id){
+  let favs = getFavs();
+  if(favs.includes(id)) favs = favs.filter(x=>x!==id);
+  else favs = [id,...favs];
+  setPrefs(FAVS_KEY, favs);
+  return favs.includes(id);
+}
+
+function pushRecent(id){
+  let recent = getRecent().filter(x=>x!==id);
+  recent = [id,...recent].slice(0,12);
+  setPrefs(RECENT_KEY, recent);
+}
+
+function getChannelById(id){ return CHANNELS.find(c=>c.id===id); }
+
+/* =====================================================
+   LOGO HELPERS
+===================================================== */
+const GRAD_COLORS = [
+  ['#e50914','#7f0008'],['#1d4ed8','#1e3a8a'],['#059669','#065f46'],
+  ['#7c3aed','#4c1d95'],['#d97706','#92400e'],['#db2777','#831843'],
+  ['#0891b2','#164e63'],['#16a34a','#14532d']
+];
+function logoGrad(seed){
+  let h=0; for(let i=0;i<seed.length;i++) h=(h<<5)-h+seed.charCodeAt(i);
+  return GRAD_COLORS[Math.abs(h)%GRAD_COLORS.length];
+}
+function initials(name){
+  const p=name.replace(/[^a-zA-Z0-9 ]/g,'').trim().split(/\s+/);
+  if(p.length===1) return p[0].slice(0,3).toUpperCase();
+  return p.slice(0,3).map(x=>x[0]).join('').toUpperCase();
+}
+
+function logoEl(ch, size=44){
+  const [c1,c2] = logoGrad(ch.id);
+  const wrap = document.createElement('div');
+  wrap.style.cssText=`width:${size}px;height:${size}px;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,${c1},${c2});display:flex;align-items:center;justify-content:center;flex-shrink:0;`;
+  const img = document.createElement('img');
+  img.src = ch.logo;
+  img.alt = '';
+  img.style.cssText=`width:100%;height:100%;object-fit:contain;padding:${Math.round(size*0.12)}px;`;
+  img.onerror = ()=>{
+    img.remove();
+    const sp=document.createElement('span');
+    sp.textContent=initials(ch.name);
+    sp.style.cssText=`font-size:${Math.round(size*.28)}px;font-weight:900;color:rgba(255,255,255,.95);letter-spacing:-.03em;`;
+    wrap.appendChild(sp);
+  };
+  wrap.appendChild(img);
+  return wrap;
+}
+
+/* =====================================================
+   CHANNEL CARD FACTORY
+===================================================== */
+function makeCard(ch){
+  const div = document.createElement('div');
+  div.className='channel-card';
+
+  const fav = isFav(ch.id);
+  const [c1,c2] = logoGrad(ch.id);
+
+  div.innerHTML=`
+    <div class="channel-card-inner">
+      <div class="card-thumb" style="background:linear-gradient(145deg,#1d1d22,#0f0f13)">
+        <img src="${escAttr(ch.logo)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:16px;" loading="lazy"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <div class="card-initials" style="display:none;background:linear-gradient(135deg,${c1},${c2});">${escText(initials(ch.name))}</div>
+        ${ch.isLive?`<div class="live-badge"><div class="live-dot"></div>Live</div>`:''}
+        <button class="fav-btn ${fav?'active':''}" data-id="${escAttr(ch.id)}" onclick="handleFavBtn(event,'${escAttr(ch.id)}')" aria-label="${fav?'Remove from favourites':'Add to favourites'}">
+          <svg viewBox="0 0 24 24" fill="${fav?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/></svg>
+        </button>
+        <div class="play-overlay">
+          <div class="play-btn-sm">
+            <div class="play-circle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5Z"/></svg></div>
+            <span class="play-label">Play now</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-info">
+      <div class="card-name">${escText(ch.name)}</div>
+      <div class="card-cat">${escText(ch.category)}${ch.country?' · '+escText(ch.country):''}</div>
+    </div>`;
+
+  div.querySelector('.channel-card-inner').addEventListener('click', ()=> playChannel(ch.id));
+  return div;
+}
+
+function handleFavBtn(e, id){
+  e.stopPropagation();
+  const active = toggleFav(id);
+  // Update all fav buttons with this id
+  document.querySelectorAll(`.fav-btn[data-id="${id}"]`).forEach(btn=>{
+    btn.classList.toggle('active', active);
+    btn.querySelector('svg').setAttribute('fill', active?'currentColor':'none');
+    btn.setAttribute('aria-label', active?'Remove from favourites':'Add to favourites');
+  });
+  toast(active ? '❤️ Added to your list' : '💔 Removed from your list');
+  refreshFavRow();
+}
+
+/* =====================================================
+   SECURITY HELPERS
+===================================================== */
+function escText(s){ const d=document.createElement('div');d.textContent=s;return d.innerHTML; }
+function escAttr(s){ return String(s).replace(/["'`<>&]/g,c=>({'&':'&amp;','"':'&quot;',"'":'&#39;','`':'&#96;','<':'&lt;','>':'&gt;'}[c]||c)); }
+
+/* =====================================================
+   TOAST
+===================================================== */
+let toastTimer;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+/* =====================================================
+   PAGE ROUTER
+===================================================== */
+let currentPage='home';
+function showPage(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  currentPage=page;
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(page==='home') refreshFavRow(), refreshRecentRow();
+  if(page==='channels') initDirectoryPage();
+  closeMobileNav();
+}
+
+/* =====================================================
+   NAVBAR SCROLL
+===================================================== */
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY>24);
+},{passive:true});
+
+/* =====================================================
+   MOBILE NAV
+===================================================== */
+let mobileNavOpen=false;
+function toggleMobileNav(){
+  mobileNavOpen=!mobileNavOpen;
+  document.getElementById('mobile-nav').classList.toggle('open',mobileNavOpen);
+}
+function closeMobileNav(){
+  mobileNavOpen=false;
+  document.getElementById('mobile-nav').classList.remove('open');
+}
+
+/* =====================================================
+   SEARCH
+===================================================== */
+function openSearch(){
+  document.getElementById('search-overlay').classList.add('open');
+  document.getElementById('search-input').value='';
+  renderSearchResults('');
+  setTimeout(()=>document.getElementById('search-input').focus(),60);
+}
+function closeSearch(e){
+  if(!e||e.target===document.getElementById('search-overlay'))
+    document.getElementById('search-overlay').classList.remove('open');
+}
+window.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); }
+  if(e.key==='Escape') document.getElementById('search-overlay').classList.remove('open');
+});
+
+function handleSearch(q){
+  renderSearchResults(q.trim().toLowerCase());
+}
+
+function renderSearchResults(q){
+  const container = document.getElementById('search-results');
+  let results;
+  if(!q){ results=CHANNELS.slice(0,9); }
+  else {
+    // Basic input sanitation
+    if(!/^[\w\s.,'&\-]+$/u.test(q)){ container.innerHTML=`<div class="search-empty">No results.</div>`; return; }
+    results=CHANNELS.filter(c=>
+      c.name.toLowerCase().includes(q)||
+      c.category.toLowerCase().includes(q)||
+      (c.country||'').toLowerCase().includes(q)
+    ).slice(0,12);
+  }
+  if(!results.length){ container.innerHTML=`<div class="search-empty">No channels match "${escText(q)}".</div>`; return; }
+  container.innerHTML='';
+  results.forEach(ch=>{
+    const a=document.createElement('a');
+    a.className='search-result-item';
+    a.href='#';
+    a.onclick=(e)=>{e.preventDefault();closeSearch({});playChannel(ch.id);};
+
+    const logoDiv=document.createElement('div');
+    logoDiv.className='search-logo';
+    const img=document.createElement('img');
+    img.src=ch.logo; img.alt='';
+    img.onerror=()=>{img.remove();logoDiv.textContent=initials(ch.name);};
+    logoDiv.appendChild(img);
+
+    a.appendChild(logoDiv);
+    a.innerHTML+=`
+      <div class="search-result-info">
+        <div class="search-result-name">${escText(ch.name)}</div>
+        <div class="search-result-cat">${escText(ch.category)}${ch.country?' · '+escText(ch.country):''}</div>
+      </div>
+      ${ch.isLive?'<span class="live-badge-sm">Live</span>':''}`;
+    container.appendChild(a);
+  });
+  if(!q) container.insertAdjacentHTML('beforeend','<div class="search-tip">Tip: press <kbd style="background:rgba(255,255,255,.1);padding:1px 6px;border-radius:4px;border:1px solid rgba(255,255,255,.15);">⌘K</kbd> anywhere to search.</div>');
+}
+
+/* =====================================================
+   HERO BANNER
+===================================================== */
+let heroChannelId=null;
+function initHero(){
+  const top=[...CHANNELS].sort((a,b)=>(b.popularity||0)-(a.popularity||0))[0];
+  if(!top) return;
+  heroChannelId=top.id;
+  document.getElementById('hero-title').textContent=top.name;
+  document.getElementById('hero-desc').textContent=top.description||`Stream ${top.name} live in crystal-clear quality.`;
+  // bg blur
+  document.getElementById('hero-bg-blur').style.backgroundImage=`url('${top.logo}')`;
+  // meta
+  const meta=document.getElementById('hero-meta');
+  meta.innerHTML=`
+    <span class="hero-cat-tag">${escText(top.category)}</span>
+    ${top.country?`<span class="hero-meta-text">${escText(top.country)}</span>`:''}
+    <span class="hero-meta-text">· HD</span>`;
+  // buttons
+  document.getElementById('hero-watch-btn').onclick=()=>playChannel(top.id);
+  updateHeroFav();
+  document.getElementById('hero-fav-btn').onclick=()=>{
+    toggleFav(heroChannelId);
+    updateHeroFav();
+    toast(isFav(heroChannelId)?'❤️ Added to your list':'💔 Removed from your list');
+  };
+}
+function updateHeroFav(){
+  if(!heroChannelId) return;
+  const active=isFav(heroChannelId);
+  const btn=document.getElementById('hero-fav-btn');
+  const icon=document.getElementById('hero-fav-icon');
+  btn.classList.toggle('active',active);
+  icon.setAttribute('fill',active?'currentColor':'none');
+  btn.querySelector('span')||btn.childNodes[btn.childNodes.length-1];
+}
+
+/* =====================================================
+   CHANNEL ROWS
+===================================================== */
+function fillRow(rowId, channels){
+  const row=document.getElementById('row-'+rowId);
+  if(!row) return;
+  row.innerHTML='';
+  channels.forEach(ch=>row.appendChild(makeCard(ch)));
+}
+
+function scrollRow(rowId, dir){
+  const row=document.getElementById('row-'+rowId);
+  if(row) row.scrollBy({left: dir*(row.clientWidth*.8), behavior:'smooth'});
+}
+
+function initHomeRows(){
+  // Trending
+  const trending=[...CHANNELS].sort((a,b)=>(b.popularity||0)-(a.popularity||0)).slice(0,18);
+  fillRow('trending', trending);
+
+  // Categories
+  const cats=[...new Set(CHANNELS.map(c=>c.category))].sort();
+  const chipsEl=document.getElementById('sec-categories');
+  chipsEl.innerHTML=`<a class="chip" onclick="showPage('channels')">All channels →</a>`;
+  cats.forEach(cat=>{
+    const btn=document.createElement('button');
+    btn.className='chip';
+    btn.textContent=cat;
+    btn.onclick=()=>{
+      document.getElementById('dir-cat-filter')?.remove();
+      showPage('channels');
+      setTimeout(()=>{ setDirCategory(cat); },80);
+    };
+    chipsEl.appendChild(btn);
+  });
+
+  // Category rows
+  const catRows=document.getElementById('category-rows');
+  catRows.innerHTML='';
+  cats.forEach(cat=>{
+    const list=CHANNELS.filter(c=>c.category===cat);
+    if(!list.length) return;
+    const rowId='cat-'+cat.replace(/\s+/g,'-');
+    const section=document.createElement('div');
+    section.className='section';
+    section.innerHTML=`
+      <div class="section-head">
+        <h2 class="section-title">${escText(cat)}</h2>
+        <span class="section-view-all" onclick="showPage('channels');setTimeout(()=>setDirCategory('${escAttr(cat)}'),80)">View all →</span>
+      </div>
+      <div class="channel-row-wrap">
+        <button class="row-arrow left"  onclick="scrollRow('${escAttr(rowId)}',-1)" aria-label="Scroll left"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg></div></button>
+        <div class="channel-row" id="row-${escAttr(rowId)}"></div>
+        <button class="row-arrow right" onclick="scrollRow('${escAttr(rowId)}',1)"  aria-label="Scroll right"><div class="row-arrow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></div></button>
+      </div>`;
+    catRows.appendChild(section);
+    fillRow(rowId, list);
+  });
+}
+
+function refreshFavRow(){
+  const ids=getFavs();
+  const sec=document.getElementById('sec-favs');
+  if(!ids.length){ sec.style.display='none'; return; }
+  sec.style.display='';
+  const list=ids.map(id=>getChannelById(id)).filter(Boolean);
+  fillRow('favs',list);
+}
+
+function refreshRecentRow(){
+  const ids=getRecent();
+  const sec=document.getElementById('sec-recent');
+  if(!ids.length){ sec.style.display='none'; return; }
+  sec.style.display='';
+  const list=ids.map(id=>getChannelById(id)).filter(Boolean);
+  fillRow('recent',list);
+}
+
+/* =====================================================
+   CHANNELS DIRECTORY
+===================================================== */
+let dirCategory='All';
+function setDirCategory(cat){
+  dirCategory=cat;
+  document.querySelectorAll('#dir-chips .chip').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
+  filterDirectory();
+}
+
+function initDirectoryPage(){
+  // Build category chips
+  const cats=['All',...new Set(CHANNELS.map(c=>c.category)).values()].sort((a,b)=>a==='All'?-1:b==='All'?1:a.localeCompare(b));
+  const chipsEl=document.getElementById('dir-chips');
+  if(!chipsEl.children.length){
+    cats.forEach(cat=>{
+      const btn=document.createElement('button');
+      btn.className='chip'+(cat===dirCategory?' active':'');
+      btn.textContent=cat; btn.dataset.cat=cat;
+      btn.onclick=()=>setDirCategory(cat);
+      chipsEl.appendChild(btn);
+    });
+  }
+  document.getElementById('channels-subtitle').textContent=
+    `Browse all ${CHANNELS.length} channels across ${cats.length-1} categories.`;
+  filterDirectory();
+}
+
+function filterDirectory(){
+  const q=(document.getElementById('dir-search')?.value||'').trim().toLowerCase();
+  const filtered=CHANNELS.filter(ch=>{
+    if(dirCategory!=='All' && ch.category!==dirCategory) return false;
+    if(!q) return true;
+    return ch.name.toLowerCase().includes(q)||ch.category.toLowerCase().includes(q)||(ch.country||'').toLowerCase().includes(q);
+  });
+  const grid=document.getElementById('channels-grid');
+  grid.innerHTML='';
+  filtered.forEach(ch=>grid.appendChild(makeCard(ch)));
+  document.getElementById('results-count').innerHTML=
+    `Showing <strong>${filtered.length}</strong> of ${CHANNELS.length} channels${dirCategory!=='All'?' in <strong>'+escText(dirCategory)+'</strong>':''}`;
+}
+
+/* =====================================================
+   PLAYER
+===================================================== */
+let hlsInstance=null;
+let retryTimer=null;
+let retryCount=0;
+const MAX_RETRIES=6;
+let currentChannel=null;
+let controlsTimer=null;
+let isPlaying=false;
+
+function playChannel(id){
+  const ch=getChannelById(id);
+  if(!ch) return;
+  currentChannel=ch;
+  pushRecent(id);
+  showPage('player');
+  setTimeout(()=>initPlayer(ch),60);
+}
+
+function initPlayer(ch){
+  // Breadcrumb
+  document.getElementById('bread-cat').textContent=ch.category;
+  document.getElementById('bread-cat').onclick=()=>{showPage('channels');setTimeout(()=>setDirCategory(ch.category),80);};
+  document.getElementById('bread-name').textContent=ch.name;
+
+  // Info panel
+  const logoImg=document.getElementById('info-logo-img');
+  const logoTxt=document.getElementById('info-logo-txt');
+  logoImg.style.display='';
+  logoTxt.style.display='none';
+  logoImg.src=ch.logo;
+  logoImg.alt=ch.name;
+  logoImg.onerror=()=>{ logoImg.style.display='none'; logoTxt.style.display='flex'; logoTxt.textContent=initials(ch.name); };
+  logoTxt.textContent=initials(ch.name);
+
+  document.getElementById('info-title').textContent=ch.name;
+  document.getElementById('info-desc').textContent=ch.description||`Watch ${ch.name} live. Select your preferred quality and enjoy.`;
+
+  const badges=document.getElementById('info-badges');
+  badges.innerHTML=`
+    ${ch.isLive?'<span class="live-badge"><div class="live-dot"></div>Live</span>':''}
+    <span style="font-size:.75rem;color:rgba(255,255,255,.5)">${escText(ch.category)}${ch.country?' · '+escText(ch.country):''}</span>`;
+
+  updateInfoFav();
+
+  // Related / sidebar
+  const related=CHANNELS.filter(c=>c.id!==ch.id&&c.category===ch.category).slice(0,14);
+  renderSidebar(related, ch.category);
+
+  // Sidebar view-all
+  document.getElementById('sidebar-view-all').onclick=()=>{showPage('channels');setTimeout(()=>setDirCategory(ch.category),80);};
+
+  // Related bottom row
+  if(related.length){
+    document.getElementById('related-row-section').style.display='';
+    document.getElementById('related-row-title').textContent='More in '+ch.category;
+    const row=document.getElementById('related-row');
+    row.innerHTML='';
+    related.forEach(rc=>row.appendChild(makeCard(rc)));
+  } else {
+    document.getElementById('related-row-section').style.display='none';
+  }
+
+  // Start stream
+  loadStream(ch.streamUrl);
+
+  // Control auto-hide
+  const wrap=document.getElementById('video-wrap');
+  wrap.addEventListener('mousemove', showControls);
+  wrap.addEventListener('mouseleave',()=>{ if(isPlaying) hideControls(); });
+  wrap.addEventListener('click', e=>{ if(e.target===document.getElementById('player-video')) togglePlay(); });
+}
+
+function renderSidebar(channels, cat){
+  const list=document.getElementById('sidebar-list');
+  list.innerHTML='';
+  if(!channels.length){ list.innerHTML=`<p style="font-size:.82rem;color:rgba(255,255,255,.4);padding:24px 0;text-align:center;">No related channels.</p>`; return; }
+  channels.forEach(ch=>{
+    const a=document.createElement('a');
+    a.className='sidebar-card';
+    a.href='#';
+    a.onclick=e=>{ e.preventDefault(); playChannel(ch.id); };
+
+    const logoD=document.createElement('div');
+    logoD.className='sidebar-logo';
+    const img=document.createElement('img');
+    img.src=ch.logo; img.alt='';
+    img.onerror=()=>{ img.remove(); logoD.textContent=initials(ch.name); };
+    logoD.appendChild(img);
+
+    a.appendChild(logoD);
+    const info=document.createElement('div');
+    info.className='sidebar-info';
+    info.innerHTML=`<div class="sidebar-name">${escText(ch.name)}</div><div class="sidebar-cat">${escText(ch.category)}${ch.country?' · '+escText(ch.country):''}</div>`;
+    a.appendChild(info);
+    if(ch.isLive){ const lb=document.createElement('span');lb.className='live-badge-sm';lb.textContent='Live';a.appendChild(lb); }
+    list.appendChild(a);
+  });
+}
+
+function loadStream(url){
+  const video=document.getElementById('player-video');
+  clearTimeout(retryTimer);
+  retryCount=0;
+
+  if(hlsInstance){ hlsInstance.destroy(); hlsInstance=null; }
+  video.pause(); video.removeAttribute('src'); video.load();
+
+  setHealth('loading','Loading…');
+  setQualityMenu([]);
+
+  if(url.endsWith('.m3u8')||url.includes('.m3u8')){
+    if(Hls.isSupported()){
+      hlsInstance=new Hls({ enableWorker:true, lowLatencyMode:true });
+      hlsInstance.loadSource(url);
+      hlsInstance.attachMedia(video);
+      hlsInstance.on(Hls.Events.MANIFEST_PARSED,(e,data)=>{
+        video.play().catch(()=>{});
+        setHealth('playing','Playing · HLS');
+        const levels=data.levels.map((l,i)=>({id:i,label:l.height?l.height+'p':(l.bitrate?Math.round(l.bitrate/1000)+'k':'Level '+i)}));
+        setQualityMenu([{id:-1,label:'Auto'},...levels]);
+      });
+      hlsInstance.on(Hls.Events.ERROR,(e,data)=>{
+        if(!data.fatal) return;
+        if(data.type===Hls.ErrorTypes.NETWORK_ERROR){ hlsInstance.startLoad(); scheduleRetry(url,'Network error'); }
+        else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){ hlsInstance.recoverMediaError(); }
+        else scheduleRetry(url,'Stream error');
+      });
+    } else if(video.canPlayType('application/vnd.apple.mpegurl')){
+      video.src=url; video.play().catch(()=>{});
+    }
+  } else {
+    video.src=url; video.play().catch(()=>{});
+  }
+
+  video.onwaiting=()=>setHealth('loading','Buffering…');
+  video.onplaying=()=>setHealth('playing','Playing');
+  video.onpause=()=>{ isPlaying=false; updatePlayBtn(); };
+  video.onplay=()=>{ isPlaying=true; updatePlayBtn(); showControls(); };
+  video.onerror=()=>scheduleRetry(url,'Playback error');
+  video.onprogress=()=>{
+    if(video.duration&&video.buffered.length){
+      const pct=Math.min(100,(video.buffered.end(video.buffered.length-1)/video.duration)*100);
+      document.getElementById('buffer-fill').style.width=pct+'%';
+    }
+  };
+}
+
+function scheduleRetry(url, reason){
+  if(retryCount>=MAX_RETRIES){ setHealth('error','Stream unavailable.'); return; }
+  const delay=Math.min(1500*Math.pow(2,retryCount),20000);
+  retryCount++;
+  setHealth('loading',`${reason}. Retry ${retryCount}/${MAX_RETRIES} in ${Math.round(delay/1000)}s…`);
+  retryTimer=setTimeout(()=>loadStream(url),delay);
+}
+
+function setHealth(state, msg){
+  const pill=document.getElementById('health-pill');
+  const txt=document.getElementById('health-text');
+  pill.className='health-pill health-'+state;
+  txt.textContent=msg;
+}
+
+/* Player controls */
+function togglePlay(){
+  const v=document.getElementById('player-video');
+  if(v.paused) v.play().catch(()=>{});
+  else v.pause();
+}
+function updatePlayBtn(){
+  const icon=isPlaying?`<path d="M6 5h4v14H6V5Zm8 0h4v14h-4V5Z"/>`:`<path d="M8 5v14l11-7L8 5Z"/>`;
+  document.getElementById('play-pause-btn').innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor">${icon}</svg>`;
+  document.getElementById('center-icon').innerHTML=icon;
+}
+function toggleMute(){
+  const v=document.getElementById('player-video');
+  v.muted=!v.muted;
+  document.getElementById('volume-range').value=v.muted?0:v.volume;
+  document.getElementById('mute-btn').innerHTML=v.muted
+    ?`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12 19 9.5 17.5 8 15 10.5 12.5 8 11 9.5 13.5 12 11 14.5 12.5 16 15 13.5 17.5 16 19 14.5 16.5 12ZM3 9v6h4l5 5V4L7 9H3Z"/></svg>`
+    :`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/></svg>`;
+}
+function setVolume(v){
+  const vid=document.getElementById('player-video');
+  vid.volume=v; vid.muted=v==0;
+}
+async function toggleFullscreen(){
+  const el=document.getElementById('video-wrap');
+  if(!document.fullscreenElement) await el.requestFullscreen?.();
+  else await document.exitFullscreen?.();
+}
+function showControls(){
+  document.getElementById('player-controls').classList.remove('hidden-ctrl');
+  document.getElementById('center-play-btn').style.opacity='1';
+  clearTimeout(controlsTimer);
+  if(isPlaying) controlsTimer=setTimeout(hideControls,3000);
+}
+function hideControls(){
+  document.getElementById('player-controls').classList.add('hidden-ctrl');
+  document.getElementById('center-play-btn').style.opacity='0';
+}
+
+function setQualityMenu(levels){
+  const wrap=document.getElementById('quality-wrap');
+  const menu=document.getElementById('quality-menu');
+  if(!levels||levels.length<=1){ wrap.style.display='none'; return; }
+  wrap.style.display='';
+  menu.innerHTML='';
+  levels.forEach(l=>{
+    const btn=document.createElement('button');
+    btn.className='quality-opt'+(l.id===-1?' active':'');
+    btn.textContent=l.label;
+    btn.onclick=()=>{
+      if(hlsInstance){ hlsInstance.currentLevel=l.id; }
+      menu.querySelectorAll('.quality-opt').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      toggleQualityMenu();
+    };
+    menu.appendChild(btn);
+  });
+}
+function toggleQualityMenu(){
+  document.getElementById('quality-menu').classList.toggle('hidden');
+}
+
+/* Fav inside player */
+function updateInfoFav(){
+  if(!currentChannel) return;
+  const active=isFav(currentChannel.id);
+  const btn=document.getElementById('info-fav-btn');
+  const icon=document.getElementById('info-fav-icon');
+  const txt=document.getElementById('info-fav-text');
+  btn.classList.toggle('active',active);
+  icon.setAttribute('fill',active?'currentColor':'none');
+  txt.textContent=active?'In Your List':'Add to My List';
+}
+function toggleInfoFav(){
+  if(!currentChannel) return;
+  toggleFav(currentChannel.id);
+  updateInfoFav();
+  toast(isFav(currentChannel.id)?'❤️ Added to your list':'💔 Removed from your list');
+}
+function shareChannel(){
+  const txt=`Watch ${currentChannel?.name||'this channel'} on AR TVStream!`;
+  if(navigator.share){ navigator.share({title:'AR TVStream',text:txt,url:location.href}).catch(()=>{}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(location.href); toast('🔗 Link copied!'); }
+  else toast('🔗 Share: '+location.href);
+}
+
+/* =====================================================
+   INIT
+===================================================== */
+document.addEventListener('DOMContentLoaded',()=>{
+  // Footer year
+  document.getElementById('footer-year').textContent=`© ${new Date().getFullYear()} AR TVStream. All rights reserved.`;
+  // Init home
+  initHero();
+  initHomeRows();
+  refreshFavRow();
+  refreshRecentRow();
+});
+</script>
+</body>
+</html>
